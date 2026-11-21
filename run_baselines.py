@@ -4,6 +4,7 @@ from maps import default_instance
 from eval import evaluate, new_layout, is_feasible
 from baselines import *
 from plot import plot_layout, plot_comparison
+from simulate import simulate   # NOWE (etap 2)
 
 inst = default_instance(budget=100)
 print(f"pola: {len(inst.cells)}, wieże: {inst.K}, fale: {inst.F}, H={inst.H}, budżet={inst.budget}")
@@ -20,6 +21,13 @@ for name, fn in [("najbliżej ścieżki", baseline_nearest),
     res[name] = evaluate(inst, x)[0]; layouts[name] = x
     print(f"{name:20s} przeciek={res[name]:8.1f}  czas={dt:.2f}s  per fala={evaluate(inst, x)[1].round(0)}")
 print(f"{'losowy (średnia)':20s} przeciek={mean:8.1f}")
+
+# NOWE (etap 2): te same układy w symulatorze z pojedynczymi przeciwnikami
+print("\n--- model płynowy vs symulacja pojedynczych wrogów ---")
+for name, x in layouts.items():
+    sim, _, killed, n = simulate(inst, x)
+    print(f"{name:20s} płyn={evaluate(inst, x)[0]:8.1f}  symulacja={sim:8.1f}  "
+          f"zabici={killed.sum()}/{n.sum()} {killed}")
 plot_comparison(res)
 fig, axs = plt.subplots(1, 2, figsize=(11, 5.5))
 plot_layout(inst, layouts["greedy w próżni"], axs[0], "greedy w próżni")
