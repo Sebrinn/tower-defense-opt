@@ -1,4 +1,3 @@
-"""NOWE (etap 2): testy symulatora z pojedynczymi przeciwnikami."""
 import numpy as np
 from maps import default_instance
 from eval import new_layout

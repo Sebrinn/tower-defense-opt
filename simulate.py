@@ -1,15 +1,3 @@
-"""NOWE (etap 2): fala jako zbiór pojedynczych przeciwników zamiast jednego "paska HP".
-
-Symulator dyskretny w czasie (krok dt). Każdy przeciwnik ma własne HP, prędkość,
-moment wejścia na ścieżkę i pozycję. Wieże w każdym kroku strzelają do
-najdalej wysuniętego wroga w zasięgu, więc:
-  * obrażenia ponad HP celu przepadają (overkill),
-  * wieża nie zadaje obrażeń, gdy nikogo nie ma w zasięgu (luki między wrogami),
-  * wieża obszarowa trafia do `aoe_hits` wrogów z roju naraz,
-  * spowalniacz dzieli prędkość wroga przez (1 + sigma) -- tak jak w evaluate().
-Wynik jest w tych samych jednostkach co evaluate(): ważony przeciek HP.
-Używa macierzy inst.cov, więc zasięgi są identyczne jak w modelu "płynowym".
-"""
 from dataclasses import dataclass
 import numpy as np
 
