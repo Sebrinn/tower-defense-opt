@@ -30,3 +30,22 @@ def plot_comparison(results, fname="baselines.png"):
     ax.bar(names, vals, color="steelblue")
     ax.set_ylabel("ważony przeciek HP (mniej = lepiej)")
     plt.xticks(rotation=20); plt.tight_layout(); fig.savefig(fname, dpi=130)
+
+
+def plot_fluid_vs_sim(fluid, sim, fname="sim_vs_fluid.png"):
+    """NOWE (etap 2): przeciek tych samych układów w modelu płynowym i w symulacji.
+    fluid, sim: słowniki {nazwa układu: ważony przeciek} o tych samych kluczach."""
+    names = list(fluid)
+    i = np.arange(len(names)); w = 0.38
+    fig, ax = plt.subplots(figsize=(7.5, 3.6))
+    b1 = ax.bar(i - w / 2, [fluid[n] for n in names], w, color="#9AA9BF",
+                label="model płynowy (evaluate)")
+    b2 = ax.bar(i + w / 2, [sim[n] for n in names], w, color="#2F5D8A",
+                label="symulacja pojedynczych wrogów")
+    ax.bar_label(b1, fmt="%.0f", fontsize=8); ax.bar_label(b2, fmt="%.0f", fontsize=8)
+    ax.set_xticks(i, [n.replace(" ", "\n", 1) for n in names], fontsize=9)
+    ax.set_ylabel("ważony przeciek HP\n(mniej = lepiej)", fontsize=9)
+    ax.set_ylim(0, max(fluid.values()) * 1.15)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, frameon=False)
+    plt.tight_layout(); fig.savefig(fname, dpi=200)

@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from maps import default_instance
 from eval import evaluate, new_layout, is_feasible
 from baselines import *
-from plot import plot_layout, plot_comparison
+from plot import plot_layout, plot_comparison, plot_fluid_vs_sim
 from simulate import simulate   # NOWE (etap 2)
 from milp import solve_milp     # NOWE (MILP)
 
@@ -30,11 +30,14 @@ print(f"{'MILP':20s} przeciek={res['MILP']:8.1f}  czas={info['time']:.2f}s  per 
 print(f"{'losowy (średnia)':20s} przeciek={mean:8.1f}")
 
 print("\n--- model płynowy vs symulacja pojedynczych wrogów ---")
+fluid, simres = {}, {}   # NOWE (etap 2): do wykresu sim_vs_fluid.png
 for name, x in layouts.items():
     sim, _, killed, n = simulate(inst, x)
-    print(f"{name:20s} płyn={evaluate(inst, x)[0]:8.1f}  symulacja={sim:8.1f}  "
+    fluid[name], simres[name] = evaluate(inst, x)[0], sim
+    print(f"{name:20s} płyn={fluid[name]:8.1f}  symulacja={sim:8.1f}  "
           f"zabici={killed.sum()}/{n.sum()} {killed}")
 plot_comparison(res)
+plot_fluid_vs_sim(fluid, simres)
 fig, axs = plt.subplots(1, 3, figsize=(16, 5.5))   # NOWE (MILP): trzeci panel
 plot_layout(inst, layouts["greedy w próżni"], axs[0], "greedy w próżni")
 plot_layout(inst, layouts["greedy krańcowy"], axs[1], "greedy krańcowy")
