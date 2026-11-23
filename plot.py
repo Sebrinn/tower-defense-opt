@@ -33,8 +33,7 @@ def plot_comparison(results, fname="baselines.png"):
 
 
 def plot_fluid_vs_sim(fluid, sim, fname="sim_vs_fluid.png"):
-    """NOWE (etap 2): przeciek tych samych układów w modelu płynowym i w symulacji.
-    fluid, sim: słowniki {nazwa układu: ważony przeciek} o tych samych kluczach."""
+    """przeciek tych samych układów w modelu płynowym i w symulacji."""
     names = list(fluid)
     i = np.arange(len(names)); w = 0.38
     fig, ax = plt.subplots(figsize=(7.5, 3.6))
