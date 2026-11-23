@@ -52,7 +52,6 @@ def solve_milp(inst, time_limit=300, eps=1e-6, msg=False, log_path=None):
     for (c, k), v in x.items():
         if v.value() is not None and v.value() > 0.5:
             xs[c, k] = 1
-    # uwaga: m.status bywa "Optimal" także po przerwaniu na limicie -- stąd sol_status
     info = {"status": pulp.LpSolution[m.sol_status], "time": dt,
             "leak": float(pulp.value(pulp.lpSum(leak_terms))),
             "n_bin": len(x) + sum(1 for v in m.variables() if v.name.startswith("u_"))}
