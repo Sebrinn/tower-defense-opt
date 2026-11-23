@@ -1,4 +1,4 @@
-"""NOWE (MILP): test modelu MILP na małym budżecie (rozwiązuje się w kilka sekund)."""
+"""(MILP): test modelu MILP na małym budżecie."""
 from maps import default_instance
 from eval import evaluate, is_feasible
 from baselines import greedy_marginal
