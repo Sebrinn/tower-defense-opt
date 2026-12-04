@@ -28,6 +28,8 @@ class Wave:
     enemy: str
     n: int
     weight: float = 1.0
+    gap: float = 0.5        # odstęp czasowy [s] między wejściem kolejnych przeciwników
+    hp_jitter: float = 0.0  # rozrzut HP pojedynczego wroga: hp * U(1-j, 1+j)
 
 
 def expand_path(waypoints):
