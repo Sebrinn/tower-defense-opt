@@ -1,4 +1,8 @@
 """(MILP): test modelu MILP na małym budżecie."""
+import pytest
+
+pytest.importorskip("pulp")
+
 from maps import default_instance
 from eval import evaluate, is_feasible
 from baselines import greedy_marginal

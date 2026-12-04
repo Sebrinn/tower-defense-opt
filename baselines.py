@@ -1,72 +1,130 @@
+"""Proste heurystyki wykorzystywane jako punkty odniesienia."""
+
 import numpy as np
-from eval import new_layout, evaluate
+
+from eval import evaluate, new_layout
 
 
-def _spent(inst, x):
-    return float((x @ inst.cost).sum())
+def _spent_budget(inst, layout):
+    """Oblicza łączny koszt wież na planszy."""
+    return float((layout * inst.cost).sum())
 
 
 def random_layout(inst, rng):
-    x = new_layout(inst)
+    """Buduje losowy układ, nie przekraczając budżetu."""
+    layout = new_layout(inst)
+
     for _ in range(2000):
-        c, k = rng.integers(len(inst.cells)), rng.integers(inst.K)
-        if x[c].sum() == 0 and _spent(inst, x) + inst.cost[k] <= inst.budget:
-            x[c, k] = 1
-    return x
+        cell_index = int(rng.integers(len(inst.cells)))
+        tower_index = int(rng.integers(inst.K))
+        cell_is_empty = layout[cell_index].sum() == 0
+        tower_fits_budget = (
+            _spent_budget(inst, layout) + inst.cost[tower_index] <= inst.budget
+        )
+
+        if cell_is_empty and tower_fits_budget:
+            layout[cell_index, tower_index] = 1
+
+    return layout
 
 
 def baseline_random(inst, n=100, seed=0):
+    """Zwraca najlepszy z n losowych układów oraz średni wynik."""
     rng = np.random.default_rng(seed)
-    runs = [random_layout(inst, rng) for _ in range(n)]
-    scores = [evaluate(inst, x)[0] for x in runs]
-    return runs[int(np.argmin(scores))], float(np.mean(scores))   # (najlepszy układ, średnia)
+    layouts = [random_layout(inst, rng) for _ in range(n)]
+    scores = [evaluate(inst, layout)[0] for layout in layouts]
+    best_index = int(np.argmin(scores))
+
+    return layouts[best_index], float(np.mean(scores))
 
 
 def baseline_nearest(inst):
-    """Najtańsze wieże obrażeń na polach najbliżej dowolnej ścieżki."""
-    pos = np.array(inst.cells, float)
-    allp = np.array([p for path in inst.paths for p in path], float)
-    d = np.linalg.norm(pos[:, None] - allp[None], axis=2).min(axis=1)
-    k = min((k for k in range(inst.K) if not inst.is_slow[k]), key=lambda k: inst.cost[k])
-    x = new_layout(inst)
-    for c in np.argsort(d):
-        if _spent(inst, x) + inst.cost[k] > inst.budget:
+    """Stawia najtańsze wieże zadające obrażenia najbliżej ścieżek."""
+    cell_positions = np.array(inst.cells, dtype=float)
+    path_positions = np.array(
+        [position for path in inst.paths for position in path], dtype=float
+    )
+
+    # Dla każdego pola planszy obliczamy odległość do najbliższego pola ścieżki.
+    distances = np.linalg.norm(
+        cell_positions[:, None] - path_positions[None, :], axis=2
+    ).min(axis=1)
+
+    damage_towers = [k for k in range(inst.K) if not inst.is_slow[k]]
+    cheapest_tower = min(damage_towers, key=lambda k: inst.cost[k])
+
+    layout = new_layout(inst)
+    for cell_index in np.argsort(distances):
+        if _spent_budget(inst, layout) + inst.cost[cheapest_tower] > inst.budget:
             break
-        x[c, k] = 1
-    return x
+        layout[cell_index, cheapest_tower] = 1
+
+    return layout
 
 
 def baseline_greedy_vacuum(inst):
-    """Greedy po wartości/koszt liczonej 'w próżni' (bez nasycenia i synergii)."""
-    val = (inst.A * inst.w[None, None, :, None]).sum(axis=(2, 3))     # (C,K)
-    ratio = val / inst.cost[None, :]
-    x = new_layout(inst)
-    for idx in np.argsort(-ratio, axis=None):
-        c, k = divmod(int(idx), inst.K)
-        if ratio[c, k] <= 0:
+    """Greedy według wartości/kosztu bez uwzględniania nasycenia obrażeń."""
+    layout = new_layout(inst)
+    candidates = []
+
+    # Wartość wieży to suma obrażeń na wszystkich falach i odcinkach,
+    # pomnożona przez wagę danej fali. Nie uwzględniamy tu innych wież.
+    for cell_index in range(len(inst.cells)):
+        for tower_index in range(inst.K):
+            if inst.is_slow[tower_index]:
+                continue
+            value = float(
+                (inst.A[cell_index, tower_index] * inst.w[:, None]).sum()
+            )
+            value_per_cost = value / inst.cost[tower_index]
+            candidates.append((value_per_cost, cell_index, tower_index))
+
+    # Najpierw rozpatrujemy wieże o największej wartości przypadającej na koszt.
+    candidates.sort(reverse=True)
+
+    for value_per_cost, cell_index, tower_index in candidates:
+        if value_per_cost <= 0:
             break
-        if x[c].sum() == 0 and _spent(inst, x) + inst.cost[k] <= inst.budget:
-            x[c, k] = 1
-    return x
+        if layout[cell_index].sum() > 0:
+            continue
+        if _spent_budget(inst, layout) + inst.cost[tower_index] > inst.budget:
+            continue
+        layout[cell_index, tower_index] = 1
+
+    return layout
 
 
 def greedy_marginal(inst):
-    """Greedy z zyskiem krańcowym liczonym przez evaluate (opcjonalny baseline 4)."""
-    x = new_layout(inst)
-    cur = evaluate(inst, x)[0]
+    """Dodaje wieżę dającą największą poprawę wyniku w przeliczeniu na koszt."""
+    layout = new_layout(inst)
+    current_score = evaluate(inst, layout)[0]
+
     while True:
-        best, best_gain = None, 1e-9
-        left = inst.budget - _spent(inst, x)
-        for c in np.where(x.sum(axis=1) == 0)[0]:
-            for k in range(inst.K):
-                if inst.cost[k] > left:
+        best_choice = None
+        best_gain_per_cost = 1e-9
+        remaining_budget = inst.budget - _spent_budget(inst, layout)
+        empty_cells = np.flatnonzero(layout.sum(axis=1) == 0)
+
+        for cell_index in empty_cells:
+            for tower_index in range(inst.K):
+                tower_cost = inst.cost[tower_index]
+                if tower_cost > remaining_budget:
                     continue
-                x[c, k] = 1
-                gain = (cur - evaluate(inst, x)[0]) / inst.cost[k]
-                x[c, k] = 0
-                if gain > best_gain:
-                    best, best_gain = (c, k), gain
-        if best is None:
-            return x
-        x[best] = 1
-        cur = evaluate(inst, x)[0]
+
+                # Tymczasowo dodajemy wieżę, mierzymy zmianę wyniku i ją usuwamy.
+                layout[cell_index, tower_index] = 1
+                new_score = evaluate(inst, layout)[0]
+                gain_per_cost = (current_score - new_score) / tower_cost
+                layout[cell_index, tower_index] = 0
+
+                if gain_per_cost > best_gain_per_cost:
+                    best_choice = (cell_index, tower_index)
+                    best_gain_per_cost = gain_per_cost
+
+        # Kończymy, jeśli żadna kolejna wieża nie poprawia wyniku.
+        if best_choice is None:
+            return layout
+
+        cell_index, tower_index = best_choice
+        layout[cell_index, tower_index] = 1
+        current_score = evaluate(inst, layout)[0]

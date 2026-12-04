@@ -86,8 +86,8 @@ class Instance:
 
 def default_instance(budget=100, sigma=0.5):
     towers = [
-        TowerType("single", 10, 3.0, 10, {"fast": 1.0, "armored": 0.4, "swarm": 0.85}),
-        TowerType("aoe", 15, 2.5, 6, {"fast": 0.8, "armored": 0.3, "swarm": 1.5}, aoe_hits=4),
+        TowerType("single", 10, 3.0, 10, {"fast": 1.0, "armored": 0.4, "swarm": 1.0}),
+        TowerType("aoe", 15, 2.5, 6, {"fast": 0.8, "armored": 0.3, "swarm": 1.0}, aoe_hits=4),
         TowerType("antiarmor", 14, 3.0, 8, {"fast": 0.6, "armored": 1.5, "swarm": 0.5}),
         TowerType("slow", 8, 3.0, 0, slow=True),
     ]

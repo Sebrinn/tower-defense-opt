@@ -1,15 +1,17 @@
-# środowisko wirtualne
+# Środowiska wirtualne
 .venv/
 venv/
 
-# cache Pythona
+# Cache Pythona
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 
 # IDE
 .vscode/
 .idea/
 
-# wyniki generowane (odtwarzalne skryptami)
+# Wygenerowane wyniki eksperymentów
+results/*
+!results/.gitkeep
 *.png
-results/*.csv
