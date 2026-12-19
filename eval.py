@@ -32,15 +32,20 @@ def evaluate(inst, layout):
     Niższy wynik oznacza lepsze rozmieszczenie wież.
     """
     # Macierze inst.A i inst.cov mają wymiary: pole, typ wieży, fala, odcinek.
+    # Liczymy tylko po polach z wieżą – puste pola nic nie wnoszą, a na dużych
+    # mapach to wielokrotne przyspieszenie (etap 4).
+    rows = np.flatnonzero(layout.any(axis=1))
+    placed = layout[rows]
+
     # Spowalniacze nie zadają obrażeń, ale aktywują premię sigma.
-    slow_towers = layout * inst.is_slow
+    slow_towers = placed * inst.is_slow
     slowed_segments = np.einsum(
-        "ck,ckfp->fp", slow_towers, inst.cov
+        "ck,ckfp->fp", slow_towers, inst.cov[rows]
     ) > 0
 
-    damage_towers = layout * ~inst.is_slow
+    damage_towers = placed * ~inst.is_slow
     raw_damage = np.einsum(
-        "ck,ckfp->fp", damage_towers, inst.A
+        "ck,ckfp->fp", damage_towers, inst.A[rows]
     )
 
     # Na odcinkach objętych spowolnieniem obrażenia są zwiększone.
