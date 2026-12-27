@@ -75,6 +75,9 @@ python run_baselines.py --output-dir wyniki/eksperyment_1
 python run_baselines.py --milp-time-limit 60
 ```
 
+Domyślny limit MILP w tym skrypcie wynosi 30 sekund, aby pojedyncze
+uruchomienie nie blokowało eksperymentu na kilka minut.
+
 Dostępne opcje można też wyświetlić poleceniem:
 
 ```bash
@@ -149,11 +152,69 @@ porównawczo, a nie jako czasy bezwzględne.
   i mniejszego zasięgu obie metody dają podobne wyniki, a greedy bywa
   nieznacznie lepszy.
 
+## Etap końcowy: benchmark na losowych mapach
+
+Skrypt `experiments_random.py` porównuje wszystkie metody na tym samym zestawie
+losowo generowanych instancji: random, nearest, greedy vacuum, greedy marginal,
+symulowane wyżarzanie (SA) oraz – jeśli nie został wyłączony lub pominięty ze
+względu na rozmiar – MILP. Wymiary szerokości i wysokości są losowane
+niezależnie, a generator mapy jest deterministyczny dla danego seeda. Ścieżki
+mają ortogonalny przebieg od lewej do prawej krawędzi planszy.
+
+Szybki test całego potoku (3 mapy, 2 uruchomienia SA na mapę):
+
+```bash
+python experiments_random.py --quick
+```
+
+Domyślny benchmark (20 map, wymiary 15–25, 5 uruchomień SA na mapę):
+
+```bash
+python experiments_random.py
+```
+
+Przykład większego badania:
+
+```bash
+python experiments_random.py --maps 40 --min-size 15 --max-size 35 --repeats 8 --seed 1234
+```
+
+Najważniejsze parametry: `--maps`, `--min-size`, `--max-size`, `--repeats`,
+`--random-trials`, `--seed`, `--output-dir`. MILP jest traktowany jako punkt odniesienia, a nie obowiązkowy uczestnik każdej instancji. Domyślnie ma limit
+8 sekund na mapę i jest uruchamiany tylko wtedy, gdy liczba potencjalnych
+zmiennych (`liczba wolnych pól × liczba typów wież`) nie przekracza 2000.
+Można to zmienić przez `--milp-time-limit` i `--milp-max-variables`, albo
+całkowicie wyłączyć przez `--no-milp`.
+
+**Dlaczego MILP jest ograniczony?** Wcześniejsze testy pokazały, że nawet
+instancja 20×20 potrafiła rozwiązywać się około 30 sekund. Dla większych plansz
+liczba zmiennych i ograniczeń rośnie, więc w pełnym benchmarku nie chcemy
+dopuścić, by MILP zdominował czas eksperymentu. Jeśli solver znajdzie poprawny
+układ po osiągnięciu limitu, wynik zostanie zapisany jako rozwiązanie
+niepotwierdzone jako optymalne. Tylko status `Optimal` oznacza potwierdzone
+optimum. Pominięcie MILP z powodu rozmiaru lub braku PuLP jest jawnie
+raportowane i nie wpływa na ranking pozostałych metod.
+
+Wyniki trafiają do `results/random_benchmark/`:
+
+- `random_benchmark_runs.csv` – wyniki poszczególnych map i powtórzeń;
+- `random_benchmark_summary.csv` – zagregowane statystyki modeli;
+- `summary.md` – ranking i statusy MILP;
+- `random_benchmark_quality.png` – średni procent przecieku (± odchylenie standardowe);
+- `random_benchmark_time.png` – średni czas wykonania (skala logarytmiczna).
+
+Wynik jakości jest normalizowany względem przecieku danej mapy bez wież,
+dzięki czemu można agregować mapy o różnych wymiarach. Random oznacza najlepszy
+układ z ustalonej liczby prób (`--random-trials`), natomiast SA jest uruchamiane
+wielokrotnie na każdej mapie. W rankingu niższy średni procent przecieku jest
+lepszy; czas i rozrzut wyników należy analizować łącznie z jakością. Czasy są
+zależne od sprzętu i obciążenia systemu.
+
 ## Zawartość projektu
 
 | Plik | Opis |
 |---|---|
-| `maps.py` | Definicje wież, przeciwników, fal, ścieżek, domyślnej instancji i jej wariantów (`make_instance`). |
+| `maps.py` | Definicje wież, przeciwników, fal, ścieżek oraz generator instancji standardowych i losowych (`make_instance`, `make_random_instance`). |
 | `eval.py` | Funkcja oceny rozmieszczenia oraz sprawdzanie ograniczeń. |
 | `baselines.py` | Heurystyki bazowe: losowa, najbliżej ścieżki i algorytmy zachłanne. |
 | `simulated_annealing.py` | Heurystyka symulowanego wyżarzania (Simulated Annealing). |
@@ -166,7 +227,8 @@ porównawczo, a nie jako czasy bezwzględne.
 | `test_milp.py` | Test modelu MILP; wymaga PuLP i działającego solvera. |
 | `test_simulated_annealing.py` | Testy poprawności i powtarzalności SA. |
 | `experiments_sa.py` | Etap 4: seria ziaren, wpływ parametrów i skalowanie SA. |
-| `test_experiments.py` | Testy wariantów instancji i przyspieszonej funkcji oceny. |
+| `experiments_random.py` | Końcowy benchmark wszystkich modeli na losowych mapach o różnych wymiarach. |
+| `test_experiments.py` | Testy wariantów instancji, generatora losowych map i przyspieszonej funkcji oceny. |
 | `requirements.txt` | Lista zależności Pythona. |
 | `.gitignore` | Pliki i katalogi pomijane przez Git. |
 

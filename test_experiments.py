@@ -56,3 +56,26 @@ def test_simulated_annealing_runs_on_larger_map():
     layout, info = simulated_annealing(inst, iterations_per_temp=10, seed=0)
     assert info["best_score"] <= info["initial_score"]
     assert float((layout * inst.cost).sum()) <= inst.budget
+
+
+def test_random_instance_is_reproducible_and_rectangular():
+    from maps import make_random_instance
+
+    a = make_random_instance(18, 22, seed=123)
+    b = make_random_instance(18, 22, seed=123)
+    c = make_random_instance(18, 22, seed=124)
+
+    assert (a.width, a.height) == (18, 22)
+    assert a.paths == b.paths
+    assert a.paths != c.paths
+    assert len(a.cells) < 18 * 22
+    for path in a.paths:
+        assert all(0 <= x < a.width and 0 <= y < a.height for x, y in path)
+        steps = np.abs(np.diff(np.asarray(path), axis=0)).sum(axis=1)
+        assert np.all(steps == 1)
+
+
+def test_random_instance_rejects_too_small_dimensions():
+    from maps import make_random_instance
+    with pytest.raises(ValueError):
+        make_random_instance(4, 20, seed=0)

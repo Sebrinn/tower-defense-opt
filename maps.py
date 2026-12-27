@@ -46,13 +46,27 @@ def expand_path(waypoints):
 
 class Instance:
     def __init__(self, size, paths, towers, enemies, waves, budget, sigma=0.5):
-        self.size, self.budget, self.sigma = size, budget, sigma
+        # `size` może być liczbą (dotychczasowa plansza kwadratowa) albo
+        # parą (width, height) dla planszy prostokątnej.
+        if isinstance(size, (tuple, list)):
+            self.width, self.height = map(int, size)
+        else:
+            self.width = self.height = int(size)
+        if self.width < 2 or self.height < 2:
+            raise ValueError("Wymiary planszy muszą wynosić co najmniej 2.")
+        self.size = self.width if self.width == self.height else (self.width, self.height)
+        self.budget, self.sigma = budget, sigma
         self.paths = [expand_path(p) for p in paths]
+        if not self.paths or any(not path for path in self.paths):
+            raise ValueError("Instancja musi zawierać co najmniej jedną niepustą ścieżkę.")
+        if any(not (0 <= x < self.width and 0 <= y < self.height)
+               for path in self.paths for x, y in path):
+            raise ValueError("Ścieżka wychodzi poza planszę.")
         self.towers = towers
         self.enemies = {e.name: e for e in enemies}
         self.waves = waves
         on_path = {c for p in self.paths for c in p}
-        self.cells = [(x, y) for x in range(size) for y in range(size)
+        self.cells = [(x, y) for x in range(self.width) for y in range(self.height)
                       if (x, y) not in on_path]            # zbiór C
         self.K = len(towers)
         self.F = len(waves)
@@ -112,3 +126,37 @@ def make_instance(size=20, budget=100, sigma=0.5, wave_scale=1.0, hp_scale=1.0,
              Wave(1, "armored", max(1, round(8 * wave_scale))),
              Wave(2, "swarm", max(1, round(40 * wave_scale)))]
     return Instance(size, paths, towers, enemies, waves, budget, sigma)
+
+
+def make_random_instance(width, height, seed, budget=None, sigma=0.5):
+    """Tworzy powtarzalną losową instancję z trzema niezależnymi ścieżkami.
+
+    Każda ścieżka biegnie od lewej do prawej krawędzi. Jej wysokość jest
+    losowana dla kolejnych kolumn, a przejścia między wysokościami są osiowe.
+    Dzięki monotonicznemu wzrostowi współrzędnej x ścieżka nie zapętla się.
+    """
+    width, height = int(width), int(height)
+    if width < 5 or height < 5:
+        raise ValueError("Losowe mapy wymagają wymiarów co najmniej 5×5.")
+    rng = np.random.default_rng(seed)
+    template = make_instance(size=min(width, height), budget=100, sigma=sigma)
+
+    paths = []
+    for _ in range(3):
+        y = int(rng.integers(1, height - 1))
+        waypoints = [(0, y)]
+        for x in range(1, width):
+            next_y = int(rng.integers(1, height - 1))
+            if next_y != y:
+                waypoints.append((x - 1, next_y))
+                y = next_y
+            waypoints.append((x, y))
+        paths.append(waypoints)
+
+    waves = [Wave(0, "fast", max(1, round(20 * width * height / 400))),
+             Wave(1, "armored", max(1, round(8 * width * height / 400))),
+             Wave(2, "swarm", max(1, round(40 * width * height / 400)))]
+    if budget is None:
+        budget = 100 * width * height / 400
+    return Instance((width, height), paths, template.towers,
+                    list(template.enemies.values()), waves, budget, sigma)

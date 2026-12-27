@@ -3,7 +3,7 @@ import numpy as np
 import pulp
 
 
-def solve_milp(inst, time_limit=300, eps=1e-6, msg=False, log_path=None):
+def solve_milp(inst, time_limit=60, msg=False, log_path=None):
     C, K, F, P = len(inst.cells), inst.K, inst.F, inst.P
     m = pulp.LpProblem("tower_defense", pulp.LpMinimize)
 
@@ -19,7 +19,7 @@ def solve_milp(inst, time_limit=300, eps=1e-6, msg=False, log_path=None):
         if len(vs) > 1:
             m += pulp.lpSum(vs) <= 1                                                    # (2)
 
-    leak_terms, early_terms = [], []
+    leak_terms = []
     for f in range(F):
         Pf = len(inst.paths[inst.waves[f].path])
         r = [pulp.LpVariable(f"r_{f}_{p}", lowBound=0) for p in range(Pf + 1)]
@@ -41,18 +41,42 @@ def solve_milp(inst, time_limit=300, eps=1e-6, msg=False, log_path=None):
             m += z <= r[p]                                                              # (6)
             m += r[p + 1] == r[p] - z                                                   # (4)
         leak_terms.append(inst.w[f] * r[Pf])
-        early_terms += r[:Pf]
-    m += pulp.lpSum(leak_terms) + eps * pulp.lpSum(early_terms)
+    m += pulp.lpSum(leak_terms)
 
     t = time.time()
     m.solve(pulp.PULP_CBC_CMD(msg=msg, timeLimit=time_limit, logPath=log_path))
     dt = time.time() - t
 
+    solution_status = pulp.LpSolution.get(m.sol_status, str(m.sol_status))
+    solver_status = pulp.LpStatus.get(m.status, str(m.status))
+
+    # PuLP przechowuje osobno status modelu i status znalezionego rozwiązania.
+    # Sam status modelu "Optimal" nie wystarcza do potwierdzenia optimum.
+    has_solution = m.sol_status in (
+        pulp.LpSolutionOptimal,
+        pulp.LpSolutionIntegerFeasible,
+    )
+    optimal = (
+        m.status == pulp.LpStatusOptimal
+        and m.sol_status == pulp.LpSolutionOptimal
+    )
+
     xs = np.zeros((C, K), dtype=int)
-    for (c, k), v in x.items():
-        if v.value() is not None and v.value() > 0.5:
-            xs[c, k] = 1
-    info = {"status": pulp.LpSolution[m.sol_status], "time": dt,
-            "leak": float(pulp.value(pulp.lpSum(leak_terms))),
-            "n_bin": len(x) + sum(1 for v in m.variables() if v.name.startswith("u_"))}
+    if has_solution:
+        for (c, k), v in x.items():
+            if v.value() is not None and v.value() > 0.5:
+                xs[c, k] = 1
+
+    objective_value = pulp.value(pulp.lpSum(leak_terms)) if has_solution else None
+    info = {
+        "status": solution_status,
+        "solver_status": solver_status,
+        "has_solution": has_solution,
+        "optimal": optimal,
+        "time": dt,
+        "leak": float(objective_value) if objective_value is not None else None,
+        "n_bin": len(x) + sum(
+            1 for v in m.variables() if v.name.startswith("u_")
+        ),
+    }
     return xs, info

@@ -49,8 +49,8 @@ def parse_arguments():
     parser.add_argument(
         "--milp-time-limit",
         type=int,
-        default=300,
-        help="Limit czasu MILP w sekundach (domyślnie: 300).",
+        default=30,
+        help="Limit czasu MILP w sekundach (domyślnie: 30).",
     )
     return parser.parse_args()
 
@@ -128,7 +128,7 @@ def main():
         except pulp.PulpSolverError as error:
             print(f"\nPominięto MILP: solver nie mógł rozwiązać modelu ({error}).")
         else:
-            if is_feasible(instance, milp_layout):
+            if is_feasible(instance, milp_layout) and milp_info.get("leak") is not None:
                 milp_score, milp_leak = evaluate(instance, milp_layout)
                 results["MILP"] = milp_score
                 layouts["MILP"] = milp_layout

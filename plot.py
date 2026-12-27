@@ -20,8 +20,8 @@ def plot_layout(inst, layout, ax=None, title=""):
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 6))
 
-    ax.set_xlim(-0.5, inst.size - 0.5)
-    ax.set_ylim(-0.5, inst.size - 0.5)
+    ax.set_xlim(-0.5, inst.width - 0.5)
+    ax.set_ylim(-0.5, inst.height - 0.5)
     ax.set_aspect("equal")
     ax.set_title(title)
 
