@@ -12,6 +12,4 @@ __pycache__/
 .idea/
 
 # Wygenerowane wyniki eksperymentów
-results/*
 !results/.gitkeep
-*.png
